@@ -78,17 +78,11 @@ module MkResume
       txt_type = find_txt_type(txt)
       if txt_type[:simple_text]
         pdf_doc.text(txt, options)
-      end
-      if txt_type[:only_link]
-        txt = wrap_link(txt)
-        pdf_doc.text(txt, options)
-      end
-      if txt_type[:text_link_combined]
-        wrapped_txt = wrap_link_n_txt txt
-
+      else
+        # 링크만 있는 경우도 formatted_text로 그려야 마크업이 그대로 찍히지 않고 클릭 가능한 링크가 된다
         write_formatted_text(
           pdf_doc,
-          wrapped_txt,
+          wrap_link_n_txt(txt),
           options
         )
       end

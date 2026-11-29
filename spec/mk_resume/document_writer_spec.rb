@@ -67,14 +67,15 @@ describe MkResume::DocumentWriter do
       fake_doc.clear
     end
 
-    it "링크 텍스트만 있을 경우 wrap_link를 호출해서 text를 link 형식으로 포맷팅하고, prawn#text를 호출한다" do
+    it "링크 텍스트만 있을 경우 마크업이 그대로 찍히지 않도록 write_formatted_text를 호출한다" do
       dw = MkResume::DocumentWriter.new
       fake_doc = FakePrawn.new
 
-      link_txt = "<link href='url'>url_txt</link>"
+      link_txt = "[url_txt](url)"
       dw.write_text(fake_doc, link_txt)
-      expect(fake_doc.txt_args).to eq([dw.wrap_link(link_txt)])
-      expect(fake_doc.method_calls[:text]).to eq(1)
+      expect(fake_doc.txt_args).to eq([dw.wrap_link_n_txt(link_txt)])
+      expect(fake_doc.method_calls[:formatted_text]).to eq(1)
+      expect(fake_doc.method_calls[:text]).to eq(0)
       fake_doc.clear
     end
 
