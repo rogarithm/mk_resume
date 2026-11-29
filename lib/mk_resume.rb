@@ -21,22 +21,8 @@ class ResumePrinter
       :work_experience, :side_project, :education
     ], output_nm = "output") # output_nm에 ./spec/t 같이 디렉토리 형식을 넣으면 해당 디렉토리에 결과 파일이 생성된다
 
-    Prawn::Document.generate(
-      "#{output_nm}.pdf",
-      page_size: "A4",
-      margin: @layout_arranger.doc_margins
-    ) do |doc|
-
-      @font_manager.load_font(doc)
-
+    generate_pdf(output_nm) do |typeset_opts|
       typesetter = MkResume::PdfTypesetter.new
-      typeset_opts = {
-        :doc_writer => @doc_writer,
-        :doc => doc,
-        :formatting_config => @formatting_config,
-        :layout_arranger => @layout_arranger
-      }
-
       sections = @doc_writer.read_sections(relative_path)
       section_order.each { |section_nm|
         typesetter.handler(sections[section_nm]).call(
@@ -45,6 +31,25 @@ class ResumePrinter
           typeset_opts
         )
       }
+    end
+  end
+
+  private
+
+  def generate_pdf(output_nm)
+    Prawn::Document.generate(
+      "#{output_nm}.pdf",
+      page_size: "A4",
+      margin: @layout_arranger.doc_margins
+    ) do |doc|
+      @font_manager.load_font(doc)
+
+      yield({
+        :doc_writer => @doc_writer,
+        :doc => doc,
+        :formatting_config => @formatting_config,
+        :layout_arranger => @layout_arranger
+      })
     end
   end
 end
