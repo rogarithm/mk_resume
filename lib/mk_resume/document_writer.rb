@@ -74,7 +74,43 @@ module MkResume
       txt_type
     end
 
+    # Prawn에 넘기지 않고 여기서 처리하는 스타일 전용 키
+    LAYOUT_KEYS = %i[bullet indent_pt space_before rule_above line_spacing_pt].freeze
+    RULE_GAP_PT = 6
+
+    def split_style(style)
+      style ||= {}
+      [style.reject { |k, _| LAYOUT_KEYS.include?(k) }, style.slice(*LAYOUT_KEYS)]
+    end
+
     def write_text(pdf_doc, txt, options = {})
+      prawn_opts, layout = split_style(options)
+      space_before(pdf_doc, layout)
+      draw_text(pdf_doc, txt, prawn_opts)
+      line_spacing(pdf_doc, layout[:line_spacing_pt] || 0)
+    end
+
+    # 불릿은 float로 그리고, 본문은 불릿 폭만큼 들여 써서 줄바꿈된 줄이 본문 첫 글자에 맞게 한다
+    def write_list_item(pdf_doc, bullet, txt, style = {})
+      prawn_opts, layout = split_style(style)
+      space_before(pdf_doc, layout)
+
+      pdf_doc.indent(layout[:indent_pt] || 0) do
+        if bullet.nil? || bullet.empty?
+          draw_text(pdf_doc, txt, prawn_opts)
+        else
+          pdf_doc.float { pdf_doc.text(bullet, prawn_opts) }
+          bullet_width = pdf_doc.width_of(bullet + " ", prawn_opts.slice(:size, :style))
+          pdf_doc.indent(bullet_width) do
+            draw_text(pdf_doc, txt, prawn_opts)
+          end
+        end
+      end
+
+      line_spacing(pdf_doc, layout[:line_spacing_pt] || 0)
+    end
+
+    def draw_text(pdf_doc, txt, options = {})
       txt_type = find_txt_type(txt)
       if txt_type[:simple_text]
         pdf_doc.text(txt, options)
@@ -86,11 +122,17 @@ module MkResume
           options
         )
       end
+    end
 
-      if options[:line_spacing_pt] == nil
-        line_spacing(pdf_doc, 0)
-      else
-        line_spacing(pdf_doc, options[:line_spacing_pt])
+    # space_before, rule_above를 처리한다. 페이지 맨 위에서는 위쪽 간격을 두지 않는다
+    def space_before(pdf_doc, layout)
+      return unless layout[:space_before] || layout[:rule_above]
+
+      at_top = pdf_doc.cursor >= pdf_doc.bounds.top
+      line_spacing(pdf_doc, layout[:space_before]) if layout[:space_before] && !at_top
+      if layout[:rule_above]
+        draw_horizontal_rule(pdf_doc)
+        line_spacing(pdf_doc, RULE_GAP_PT)
       end
     end
 

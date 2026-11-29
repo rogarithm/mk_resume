@@ -79,6 +79,13 @@ describe MkResume::DocumentWriter do
       fake_doc.clear
     end
 
+    it "스타일 전용 키는 Prawn에 넘기지 않는다" do
+      dw = MkResume::DocumentWriter.new
+      prawn_opts, layout = dw.split_style(size: 9, bullet: "•", indent_pt: 10, line_spacing_pt: 2)
+      expect(prawn_opts).to eq(size: 9)
+      expect(layout).to eq(bullet: "•", indent_pt: 10, line_spacing_pt: 2)
+    end
+
     it "링크 텍스트와 일반 텍스트가 모두 있을 경우 링크 형식과 그렇지 않은 형식을 따로 구분한다" do
       dw = MkResume::DocumentWriter.new
       link_n_txt = "blah [url_txt](url)"
