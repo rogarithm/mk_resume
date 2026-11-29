@@ -1,4 +1,5 @@
 require_relative '../../lib/mk_resume/pdf_typesetter'
+require_relative '../../lib/mk_resume/formatting_config'
 
 describe MkResume::PdfTypesetter do
   RSpec.configure do |config|
@@ -40,6 +41,54 @@ describe MkResume::PdfTypesetter do
       src_path = File.join(SECTION_DATA_DIR, *%W[#{section}])
 
       expect(typesetter.handler(File.read(src_path)).lambda?).to eq(true)
+    end
+  end
+
+  context "리스트 깊이를 계산한다" do
+    class RecordingWriter
+      attr_reader :items
+
+      def initialize
+        @items = []
+      end
+
+      def write_list_item(_doc, bullet, txt, style)
+        @items << [txt, style[:bullet], style[:indent_pt]]
+      end
+
+      def write_text(*); end
+    end
+
+    class NoopArranger
+      def v_space(*); end
+    end
+
+    def list_items_of(src)
+      writer = RecordingWriter.new
+      opts = {
+        doc_writer: writer,
+        doc: nil,
+        formatting_config: MkResume::FormattingConfig.new,
+        layout_arranger: NoopArranger.new
+      }
+      MkResume::MarkdownTypesetStrategy.new.render_document(src, opts, title: nil)
+      writer.items
+    end
+
+    it "소스의 공백 수와 상관없이 같은 깊이를 준다" do
+      two_spaces = "## 제목\n- a\n  - b\n    - c\n- d"
+      four_spaces = "## 제목\n- a\n    - b\n           - c\n- d"
+      one_space = "## 제목\n - a\n  - b\n   - c\n - d"
+
+      expected = [["a", "•", 0], ["b", "–", 10], ["c", "·", 20], ["d", "•", 0]]
+      expect(list_items_of(two_spaces)).to eq(expected)
+      expect(list_items_of(four_spaces)).to eq(expected)
+      expect(list_items_of(one_space)).to eq(expected)
+    end
+
+    it "헤딩의 자식인 리스트는 깊이 0부터 센다" do
+      src = "### 제목\n  - a\n    - b"
+      expect(list_items_of(src)).to eq([["a", "•", 0], ["b", "–", 10]])
     end
   end
 end

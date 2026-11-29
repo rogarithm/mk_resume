@@ -87,7 +87,6 @@ module MkResume
     # title이 있으면 섹션 헤딩(가로줄 + 자동 제목)을 먼저 그린다
     def render_document(content, opts, title: nil)
       require_relative './markdown_parser'
-      require_relative './node_formatter'
 
       nodes = MkResume::MarkdownParser.new.parse(content)
 
@@ -104,7 +103,7 @@ module MkResume
 
       # 각 그룹 렌더링 (그룹 사이에 큰 간격)
       groups.each_with_index do |group, idx|
-        render_nodes(group, "markdown", opts)
+        render_nodes(group, opts)
         opts[:layout_arranger].v_space(opts[:doc], 10) if idx < groups.size - 1
       end
 
@@ -140,59 +139,33 @@ module MkResume
       node[:type].to_s.match?(/^h[1-6]$/)
     end
 
-    def render_nodes(nodes, section_nm, opts, level = 0)
-      formatter = NodeFormatter.new
-
+    # list_depth는 소스의 공백 수가 아니라 트리에서 list_item을 몇 번 거쳐 내려왔는지로 센다
+    # list_item 아래로 내려갈 때만 1을 더하고, 헤딩의 자식은 0부터 다시 센다
+    def render_nodes(nodes, opts, list_depth = 0)
       nodes.each do |node|
-        # 동적으로 노드 타입에서 스타일 키 추출
-        style_key = node[:type]
+        type = node[:type]
+        list_item = type == :list_item
 
-        # 스타일 가져오기 (nil 체크)
-        style = opts[:formatting_config].send("markdown", style_key)
+        style = opts[:formatting_config].style_for(type, list_depth: list_item ? list_depth : nil)
         if style.nil?
-          warn "WARNING: No style for section=#{section_nm}, key=#{style_key}, node_type=#{node[:type]}"
-          style = opts[:formatting_config].send("markdown", :default)
+          warn "WARNING: No markdown style for node_type=#{type}"
+          style = opts[:formatting_config].style_for(:text)
         end
 
-        case node[:type]
-        when /h\d{1}/
-          opts[:doc_writer].write_text(
-            opts[:doc],
-            node[:content],
-            style
-          )
+        if list_item
+          opts[:doc_writer].write_list_item(opts[:doc], style[:bullet], node[:content], style)
+        else
+          opts[:doc_writer].write_text(opts[:doc], node[:content], style)
+        end
 
-        when :bold
-          opts[:doc_writer].write_text(
-            opts[:doc],
-            node[:content],
-            style
-          )
+        next if node[:children].empty?
 
-        when :list_item
-          params = formatter.format_list_item(node, style)
-          opts[:doc_writer].write_indented_text(
-            opts[:doc],
-            params[:indent],
-            params[:text],
-            params[:style]
-          )
-
-        when :text
-          text_style = opts[:formatting_config].send(section_nm, :default)
-          if text_style.nil?
-            warn "WARNING: No default style for section=#{section_nm}"
-            text_style = {}
+        child_depth =
+          if list_item then list_depth + 1
+          elsif heading?(node) then 0
+          else list_depth
           end
-          opts[:doc_writer].write_text(
-            opts[:doc],
-            node[:content],
-            text_style
-          )
-        end
-
-        # children 재귀 렌더링
-        render_nodes(node[:children], section_nm, opts, level + 1) unless node[:children].empty?
+        render_nodes(node[:children], opts, child_depth)
       end
     end
   end
