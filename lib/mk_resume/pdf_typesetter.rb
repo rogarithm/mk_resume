@@ -70,39 +70,45 @@ module MkResume
     include TypesetStrategy
 
     def can_handle? section_txt
-      section_txt.split("\n").first.match(/^markdown.*$/)
+      section_txt.split("\n").first.to_s.match(/^markdown.*$/)
     end
 
     def handler
       lambda {|section_nm, section_txt, opts|
-        require_relative './markdown_parser'
-        require_relative './node_formatter'
+        render_document(strip_marker(section_txt), opts, title: section_nm)
+      }
+    end
 
-        # "markdown:" 마커 제거
-        content = section_txt.split("\n")[1..-1].join("\n")
+    # "markdown" 마커 줄을 뺀 본문을 돌려준다
+    def strip_marker(src)
+      src.split("\n")[1..-1].to_a.join("\n")
+    end
 
-        # 마크다운 파싱
-        parser = MkResume::MarkdownParser.new
-        nodes = parser.parse(content)
+    # title이 있으면 섹션 헤딩(가로줄 + 자동 제목)을 먼저 그린다
+    def render_document(content, opts, title: nil)
+      require_relative './markdown_parser'
+      require_relative './node_formatter'
 
-        # 섹션 헤딩 렌더링 (섹션명 자동 생성)
+      nodes = MkResume::MarkdownParser.new.parse(content)
+
+      unless title.nil?
         opts[:doc_writer].write_heading(
           opts[:doc],
-          section_nm,
+          title,
           opts[:formatting_config].send("markdown", :heading)
         )
+      end
 
-        # 문서 첫 노드의 h 레벨 기준으로 그룹화
-        groups = group_by_h(nodes)
+      # 문서 첫 노드의 h 레벨 기준으로 그룹화
+      groups = group_by_h(nodes)
 
-        # 각 그룹 렌더링 (그룹 사이에 큰 간격)
-        groups.each_with_index do |group, idx|
-          render_nodes(group, "markdown", opts)
-          opts[:layout_arranger].v_space(opts[:doc], 10) if idx < groups.size - 1
-        end
+      # 각 그룹 렌더링 (그룹 사이에 큰 간격)
+      groups.each_with_index do |group, idx|
+        render_nodes(group, "markdown", opts)
+        opts[:layout_arranger].v_space(opts[:doc], 10) if idx < groups.size - 1
+      end
 
-        opts[:layout_arranger].v_space(opts[:doc], 10)
-      }
+      opts[:layout_arranger].v_space(opts[:doc], 10)
     end
 
     private
