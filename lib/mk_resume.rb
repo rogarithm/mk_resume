@@ -34,6 +34,21 @@ class ResumePrinter
     end
   end
 
+  # 마크다운 소스 파일 하나로 pdf를 만든다. 섹션 제목은 파일 안의 헤딩이 맡는다
+  def print_file(path, output_nm)
+    abort "소스 파일 없음: #{path}" unless File.file?(path)
+
+    src = File.read(path)
+    strategy = MkResume::MarkdownTypesetStrategy.new
+    unless strategy.can_handle?(src)
+      raise ArgumentError, "첫 줄이 markdown 마커가 아님: #{path}"
+    end
+
+    generate_pdf(output_nm) do |typeset_opts|
+      strategy.render_document(strategy.strip_marker(src), typeset_opts, title: nil)
+    end
+  end
+
   private
 
   def generate_pdf(output_nm)
